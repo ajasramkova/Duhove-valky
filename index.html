@@ -547,43 +547,6 @@ function selectCard(
             return;
         },
 
-        if(
-            card.tags &&
-            card.tags.includes("udalost") &&
-            card.tags.includes("life2")
-        ){
-            attackingPlayer.life =
-                Math.min(
-                    attackingPlayer.life + 2,
-                    10
-        );
-
-            combatText =
-                card.name +
-                ": hráč získává +2 životy.";
-
-            attackingPlayer.hand =
-                attackingPlayer.hand.filter(
-                    c => c !== card
-                );
-
-            drawToFive(attackingPlayer);
-
-            attacker =
-                attacker === 1
-                ? 2
-                : 1;
- 
-            document.getElementById("result")
-               .innerText =
-               card.name +
-               ": hráč získává +2 životy a tah končí.";
-
-            render();
-
-            return;
-        }
-
         if(card.mana > attackingPlayer.mana){
 
             alert(
