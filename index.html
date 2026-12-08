@@ -560,6 +560,15 @@ function selectCard(
 
         phase = "defense";
     }
+        if(attackingPlayer.mana <= 0){
+
+    alert(
+        "Nemáš už dost many."
+    );
+
+    return;
+}
+
 
     else if(phase === "defense"){
 
@@ -574,6 +583,16 @@ function selectCard(
 
             return;
         }
+
+        if(defendingPlayer.mana <= 0){
+
+    alert(
+        "Nemáš už dost many."
+    );
+
+    return;
+}
+
 
         defenseCard = card;
 
