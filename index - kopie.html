@@ -1,0 +1,1047 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<title>Duhové války 2.0</title>
+
+<style>
+
+body{
+    font-family:Arial, sans-serif;
+    margin:20px;
+
+    background:#fdf5e6;
+}
+
+.player{
+    border:1px solid black;
+    border-radius: 6px;
+    padding:5px;
+    text-align: center;
+    margin-bottom:20px;
+    width:1000px;
+    margin-top:10px;
+    background:#D6EBBC;
+}
+
+.card{
+    display:inline-block;
+    border:1px solid gray;
+    border-radius: 6px;
+    padding:10px;
+    margin:5px;
+    cursor:pointer;
+    width:140px;
+    vertical-align:top;
+    background:#B2D981;
+}
+
+.cardText{
+    margin-top:8px;
+    font-size:11px;
+    max-height:120px;
+    overflow-y:auto;
+    border-top:1px solid #ccc;
+    padding-top:5px;
+}
+
+.tooltip{
+    display:none;
+    position:absolute;
+
+    left:100%;
+    top:0;
+
+    margin-left:10px;
+
+    background:white;
+    border:1px solid black;
+    padding:10px;
+
+    width:300px;
+
+    z-index:9999;
+
+    box-shadow:0 0 10px rgba(0,0,0,0.3);
+
+    white-space:pre-wrap;
+}
+
+.card{
+    position:relative;
+}
+
+.card:hover .tooltip{
+    display:block;
+}
+
+.card:hover{
+    background:#eee;
+}
+
+.selectedCard{
+    border:4px solid gold !important;
+    background:#fff7cc;
+    box-shadow:0 0 15px gold;
+}
+
+.layout{
+    display:flex;
+    gap:20px;
+    align-items:flex-start;
+}
+
+.lifePanel{
+    width:120px;
+    border:1px solid black;
+    border-radius: 6px;
+    padding:10px;
+    margin-top:60px;
+    background:#B2D981;
+
+}
+
+.lifeRow{
+    height:25px;
+    border-bottom:1px solid #ddd;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+}
+
+.pawn1{
+    color:darkred;
+    font-weight:bold;
+}
+
+.pawn2{
+    color:darkblue;
+    font-weight:bold;
+}
+
+#gameArea{
+    flex:1;
+    min-width:1000px;
+}
+
+#infoPanel{
+    border:1px solid black;    
+    border-radius: 6px;
+    margin-top:60px;
+    width:200px;
+    text-align:center;
+    flex-shrink:0;
+    background:#B2D981;
+}
+
+#player1Title{
+    color:darkred;
+}
+
+#player2Title{
+    color:darkblue;
+}
+
+.refresh-btn {
+    background-color: #86C43B;
+    color: white;
+    padding: 10px 20px;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 16px;
+}
+
+#combatInfo{
+    color:darkgreen;
+    min-height:40px;
+}
+
+</style>
+
+</head>
+<body>
+
+<center><h1>Duhové války 2.0
+ <button onclick="location.reload()" class="refresh-btn">
+    Nová hra
+</button>
+</h1></center>
+
+<center><div style="margin-bottom:20px;">
+
+    Hráč 1:
+    <input id="name1" value="Čenda" oninput="render()">
+
+    &nbsp;&nbsp;&nbsp;
+
+    Hráč 2:
+    <input id="name2" value="Bagr" oninput="render()">
+
+
+</div></center>
+
+<div class="layout">
+
+<div class="lifePanel">
+
+<h3>Životy</h3>
+
+<div id="lifeTrack"></div>
+
+</div>
+
+<div id="gameArea">
+
+<h2 id="turnInfo"></h2>
+<h3 id="combatInfo"></h3>
+
+<div class="player">
+
+    <h2 id="player1Title">Hráč 1</h2>
+
+    Životy:
+    <span id="life1">10</span>
+
+    <br>
+
+    Mana:
+    <span id="mana1">3</span>
+
+    <div id="hand1"></div>
+
+</div>
+
+<div class="player">
+
+    <h2 id="player2Title">Hráč 2</h2>
+
+    Životy:
+    <span id="life2">10</span>
+
+    <br>
+
+    Mana:
+    <span id="mana2">3</span>
+
+    <div id="hand2"></div>
+
+</div>
+
+<h2 id="result" style="display:none;"></h2>
+</div>
+
+<div id="infoPanel"></div></div>
+
+<hr>
+<h2>Galerie všech karet</h2>
+
+<div id="allCards"></div>
+
+<script src="cards.js"></script>
+
+<script>
+
+let attacker = 1;
+
+let attackCard = null;
+let defenseCard = null;
+
+let attackSupport = null;
+let defenseSupport = null;
+
+let lastCombatResult = "";
+
+let phase = "attack";
+
+let drawPile = [];
+
+let player1 = {
+    life:10,
+    mana:3,
+    hand:[]
+};
+
+let player2 = {
+    life:10,
+    mana:3,
+    hand:[]
+};
+function render(){
+
+    renderLifeTrack();
+
+    document.getElementById("player1Title").innerText =
+        document.getElementById("name1").value;
+
+    document.getElementById("player2Title").innerText =
+        document.getElementById("name2").value;
+
+    document.getElementById("mana1").innerText =
+        "🟠".repeat(player1.mana); 
+
+    document.getElementById("mana2").innerText =
+        "🟠".repeat(player2.mana);
+        
+
+   let attackerName =
+    attacker === 1
+    ? document.getElementById("name1").value
+    : document.getElementById("name2").value;
+
+let defenderName =
+    attacker === 1
+    ? document.getElementById("name2").value
+    : document.getElementById("name1").value;
+
+if(phase === "attack"){
+
+    document.getElementById("turnInfo")
+        .innerText =
+        attackerName +
+        " vybírá útočníka";
+}
+else if(phase === "defense"){
+
+    document.getElementById("turnInfo")
+        .innerText =
+        defenderName +
+        " vybírá obránce";
+}
+else if(phase === "attackSupport"){
+
+    document.getElementById("turnInfo")
+        .innerText =
+        attackerName +
+        " vybírá podpůrnou postavu";
+}
+else if(phase === "defenseSupport"){
+
+    document.getElementById("turnInfo")
+        .innerText =
+        defenderName +
+        " vybírá podpůrnou postavu";
+}
+else{
+
+    document.getElementById("turnInfo")
+        .innerText =
+        "Připraveno k souboji";
+}
+
+document.getElementById(
+    "combatInfo"
+).innerText =
+    lastCombatResult;
+
+    renderHand(
+        player1,
+        "hand1",
+        1
+    );
+
+    renderHand(
+    player2,
+    "hand2",
+    2
+);
+
+document.getElementById(
+    "infoPanel"
+).innerHTML = `
+
+<h3>Souboj</h3>
+
+<b>Útočník:</b><br>
+${attackCard?.name || "-"}
+
+<br><br>
+
+<b>Podpora útoku:</b><br>
+${attackSupport?.name || "-"}
+
+<br><br>
+
+<b>Obránce:</b><br>
+${defenseCard?.name || "-"}
+
+<br><br>
+
+<b>Podpora obrany:</b><br>
+${defenseSupport?.name || "-"}
+
+<br><br>
+
+<b>Stav:</b><br>
+${document.getElementById("turnInfo").innerText}
+
+<br><br>
+
+<button
+    onclick="fight()" class="refresh-btn">
+    Vyhodnotit souboj
+</button>
+<br><br>
+
+<b>Výsledek:</b><br>
+${document.getElementById("result").innerText}
+
+`;
+
+}
+
+
+function renderHand(
+    player,
+    handId,
+    playerNumber
+){
+
+    let hand =
+        document.getElementById(handId);
+
+    hand.innerHTML = "";
+
+    player.hand.forEach(card => {
+
+        let div =
+            document.createElement("div");
+
+        div.className = "card";
+
+        if(
+            card === attackCard ||
+            card === defenseCard ||
+            card === attackSupport ||
+            card === defenseSupport
+        ){
+            div.classList.add(
+                "selectedCard"
+            );
+        }
+
+        div.innerHTML = `
+            <img
+                src="${card.image || 'placeholder.png'}"
+                width="120"
+                style="display:block;margin-bottom:5px;"
+                onerror="this.src='placeholder.png'">
+
+            <b>${card.name}</b><br>
+
+            Útok: ${card.attack}<br>
+            Obrana: ${card.defense}<br>
+            Mana: ${card.mana}
+
+            <div class="tooltip">
+                ${card.abilityText || "Tato karta zatím nemá popis."}
+            </div>
+`;
+
+        div.onclick = () => {
+
+
+    selectCard(
+        playerNumber,
+        card
+    );
+
+};
+
+        hand.appendChild(div);
+
+    });
+
+}
+
+function renderAllCards(){
+    
+
+    let container =
+        document.getElementById("allCards");
+
+    container.innerHTML = "";
+
+    ALL_CARDS.forEach(card => {
+
+        let div =
+            document.createElement("div");
+
+        div.className = "card";
+
+        div.innerHTML = `
+            <img
+                src="${card.image || 'placeholder.png'}"
+                width="120"
+                style="display:block;margin-bottom:5px;"
+                onerror="this.src='placeholder.png'">
+
+            <b>${card.name}</b><br>
+            Útok: ${card.attack}<br>
+            Obrana: ${card.defense}<br>
+            Mana: ${card.mana}<br>
+            Rarita: ${card.rarity || "bezna"}
+
+            <div class="tooltip">
+                ${card.abilityText || ""}
+            </div>
+        `;
+
+        container.appendChild(div);
+    });
+}
+
+function selectCard(
+    playerNumber,
+    card
+){
+
+    let defender =
+        attacker === 1 ? 2 : 1;
+
+    let attackingPlayer =
+        attacker === 1
+        ? player1
+        : player2;
+
+    let defendingPlayer =
+        attacker === 1
+        ? player2
+        : player1;
+
+    if(phase === "attack"){
+
+        if(playerNumber !== attacker)
+            return;
+
+        if(
+            card.tags &&
+            card.tags.includes("udalost") &&
+            card.tags.includes("mana3")
+        ){
+            attackingPlayer.mana += 3;
+
+            combatText =
+                card.name +
+                ": hráč získává +3 many.";
+
+            attackingPlayer.hand =
+                attackingPlayer.hand.filter(
+                    c => c !== card
+                );
+
+            drawToFive(attackingPlayer);
+
+            attacker =
+                attacker === 1
+                ? 2
+                : 1;
+ 
+            document.getElementById("result")
+               .innerText =
+               card.name +
+               ": hráč získává +3 many a tah končí.";
+
+            render();
+
+            return;
+        }
+
+        if(card.mana > attackingPlayer.mana){
+
+            alert(
+                "Na tuto postavu nemáš dost many."
+            );
+
+            return;
+        }
+
+        attackCard = card;
+
+        phase = "defense";
+    }
+
+    else if(phase === "defense"){
+
+        if(playerNumber !== defender)
+            return;
+
+        if(card.mana > defendingPlayer.mana){
+
+            alert(
+                "Na tuto postavu nemáš dost many."
+            );
+
+            return;
+        }
+
+        defenseCard = card;
+
+        let manaPoUtoku =
+    attackingPlayer.mana -
+    attackCard.mana;
+
+let existujePodporaUtoku =
+    attackingPlayer.hand.some(
+        c =>
+            c !== attackCard &&
+            c.mana <= manaPoUtoku
+    );
+
+let manaPoObrane =
+    defendingPlayer.mana -
+    defenseCard.mana;
+
+let existujePodporaObrany =
+    defendingPlayer.hand.some(
+        c =>
+            c !== defenseCard &&
+            c.mana <= manaPoObrane
+    );
+
+if(existujePodporaUtoku){
+
+    phase = "attackSupport";
+}
+else if(existujePodporaObrany){
+
+    phase = "defenseSupport";
+}
+else{
+
+    phase = "ready";
+}
+    }
+
+    else if(phase === "attackSupport"){
+
+        if(playerNumber !== attacker)
+            return;
+
+        if(card === attackCard)
+            return;
+
+        let zbyvaMana =
+            attackingPlayer.mana -
+            attackCard.mana;
+
+        if(card.mana > zbyvaMana){
+
+            alert(
+                "Na podporu už nemáš dost many."
+            );
+
+            return;
+        }
+
+        attackSupport = card;
+
+let manaPoObrane =
+    defendingPlayer.mana -
+    defenseCard.mana;
+
+let existujePodporaObrany =
+    defendingPlayer.hand.some(
+        c =>
+            c !== defenseCard &&
+            c.mana <= manaPoObrane
+    );
+
+if(existujePodporaObrany){
+
+    phase = "defenseSupport";
+}
+else{
+
+    phase = "ready";
+}
+    }
+
+    else if(phase === "defenseSupport"){
+
+        if(playerNumber !== defender)
+            return;
+
+        if(card === defenseCard)
+            return;
+
+        let zbyvaMana =
+            defendingPlayer.mana -
+            defenseCard.mana;
+
+        if(card.mana > zbyvaMana){
+
+            alert(
+                "Na podporu už nemáš dost many."
+            );
+
+            return;
+        }
+
+        defenseSupport = card;
+
+        phase = "ready";
+    }
+
+    document.getElementById("result")
+        .innerText =
+        "Útočník: " +
+        (attackCard?.name || "-") +
+        " | Obránce: " +
+        (defenseCard?.name || "-") +
+        " | Podpora útoku: " +
+        (attackSupport?.name || "-") +
+        " | Podpora obrany: " +
+        (defenseSupport?.name || "-");
+
+    render();
+}
+
+function fight(){
+
+    if(
+        attackCard == null ||
+        defenseCard == null
+    ){
+
+        alert(
+            "Nejprve vyber útočníka a obránce."
+        );
+
+        return;
+    }
+
+    let attackingPlayer =
+        attacker === 1
+        ? player1
+        : player2;
+
+    let defendingPlayer =
+        attacker === 1
+        ? player2
+        : player1;
+
+    if(
+        attackCard.mana >
+        attackingPlayer.mana
+    ){
+
+        alert(
+            "Útočník nemá dost many."
+        );
+
+        return;
+    }
+
+    if(
+        defenseCard.mana >
+        defendingPlayer.mana
+    ){
+
+        alert(
+            "Obránce nemá dost many."
+        );
+
+        return;
+    }
+
+    attackingPlayer.mana -=
+    attackCard.mana;
+
+if(attackSupport){
+
+    attackingPlayer.mana -=
+        attackSupport.mana;
+}
+
+defendingPlayer.mana -=
+    defenseCard.mana;
+
+if(defenseSupport){
+
+    defendingPlayer.mana -=
+        defenseSupport.mana;
+}
+
+let combatLog = [];
+
+    let totalAttack =
+    attackCard.attack;
+
+if(attackSupport){
+
+    totalAttack +=
+        attackSupport.attack;
+}
+
+let attackers = [
+    attackCard,
+    attackSupport
+].filter(Boolean);
+
+let defenders = [
+    defenseCard,
+    defenseSupport
+].filter(Boolean);
+
+function maTag(
+    karta,
+    tag
+){
+    return (
+        karta &&
+        karta.tags &&
+        karta.tags.includes(tag)
+    );
+}
+
+
+let protiSkretovi =
+    defenders.some(
+        c => maTag(c,"skret")
+    );
+
+if(
+    protiSkretovi &&
+    maTag(
+        attackCard,
+        "protiskretum"
+    )
+){
+    totalAttack += 3;
+
+    combatLog.push(
+        attackCard.name +
+        ": +3 proti skřetům"
+    );
+}
+
+if(
+    protiSkretovi &&
+    maTag(
+        attackSupport,
+        "protiskretum"
+    )
+){
+    totalAttack += 3;
+
+    combatLog.push(
+        attackSupport.name +
+        ": +3 proti skřetům"
+    );
+}
+
+
+let totalDefense =
+    defenseCard.defense;
+
+if(defenseSupport){
+
+    totalDefense +=
+        defenseSupport.defense;
+}
+
+let protiNocnimu =
+    defenders.some(
+        c => maTag(c,"nocni")
+    );
+
+if(
+    protiNocnimu &&
+    attackers.some(
+        c => maTag(c,"lumos")
+    )
+){
+    totalDefense -= 4;
+
+    combatLog.push(
+        "Lumos: obrana nočního tvora -4"
+    );
+}
+
+let text = "";
+
+if(combatLog.length > 0){
+
+    text =
+        combatLog.join("\n") +
+        "\n\n";
+}
+
+if(totalAttack > totalDefense){
+
+    defendingPlayer.life--;
+
+    text +=
+        " Útočník s hodnotou " +
+        totalAttack +
+        " porazil obranu " +
+        totalDefense;
+}
+else{
+
+    attackingPlayer.life--;
+
+    text +=
+        " Obránce s hodnotou " +
+        totalDefense +
+        " odolal útoku " +
+        totalAttack;
+}
+
+document.getElementById("result")
+    .innerText = text;
+    
+lastCombatResult = text;
+
+ attackingPlayer.hand =
+    attackingPlayer.hand.filter(
+        c =>
+            c !== attackCard &&
+            c !== attackSupport
+    );
+
+defendingPlayer.hand =
+    defendingPlayer.hand.filter(
+        c =>
+            c !== defenseCard &&
+            c !== defenseSupport
+    );
+
+    drawToFive(attackingPlayer);
+    drawToFive(defendingPlayer);
+
+    attackingPlayer.mana += 3;
+    defendingPlayer.mana += 3;
+
+    attackCard = null;
+    defenseCard = null;
+
+    attackSupport = null;
+    defenseSupport = null;
+
+    phase = "attack";
+
+    attacker =
+        attacker === 1
+        ? 2
+        : 1;
+
+    if(player1.life <= 0){
+
+        alert(
+            "Vyhrál hráč 2!"
+        );
+    }
+
+    if(player2.life <= 0){
+
+        alert(
+            "Vyhrál hráč 1!"
+        );
+    }
+
+    render();
+}
+
+function renderLifeTrack(){
+
+    let html = "";
+
+    for(let i=10;i>=1;i--){
+
+        let player1Name =
+    document.getElementById("name1").value;
+
+let player2Name =
+    document.getElementById("name2").value;
+
+let p1 =
+    player1.life === i
+    ? "<span class='pawn1'>"
+      + player1Name +
+      "</span>"
+    : "";
+
+let p2 =
+    player2.life === i
+    ? "<span class='pawn2'>"
+      + player2Name +
+      "</span>"
+    : "";
+
+        html += `
+            <div class="lifeRow">
+                <span>${i}</span>
+                <span>${p1} ${p2}</span>
+            </div>
+        `;
+    }
+
+    document.getElementById("lifeTrack")
+        .innerHTML = html;
+}
+
+function shuffle(array){
+
+    for(let i = array.length - 1; i > 0; i--){
+
+        let j =
+            Math.floor(
+                Math.random() * (i + 1)
+            );
+
+        [array[i], array[j]] =
+        [array[j], array[i]];
+    }
+}
+
+function drawToFive(player){
+
+    while(
+        player.hand.length < 5 &&
+        drawPile.length > 0
+    ){
+
+        player.hand.push(
+            drawPile.shift()
+        );
+    }
+}
+
+drawPile = [];
+
+ALL_CARDS.forEach(card => {
+
+    let copies = 4;
+
+    if(card.rarity === "vzacna"){
+        copies = 2;
+    }
+
+    if(card.rarity === "legendarni"){
+        copies = 1;
+    }
+
+    for(let i = 0; i < copies; i++){
+
+        drawPile.push({
+            ...card
+        });
+    }
+});
+
+shuffle(drawPile);
+
+drawToFive(player1);
+drawToFive(player2);
+
+render();
+renderAllCards();
+
+</script>
+</div>
+
+</div>
+</body>
+</html>
