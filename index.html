@@ -552,7 +552,10 @@ function selectCard(
             card.tags.includes("udalost") &&
             card.tags.includes("life2")
         ){
-            attackingPlayer.life += 2;
+            attackingPlayer.life =
+                Math.min(
+                    attackingPlayer.life + 2,
+                    10
 
             combatText =
                 card.name +
